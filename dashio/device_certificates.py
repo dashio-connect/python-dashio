@@ -68,6 +68,8 @@ RENEWAL_INTERVAL = 24 * 3600  # At most one renewal request a day.
 PENDING_RETRY = 3600  # After a PENDING certificate is refused, the password is used for at least this long.
 REQUEST_TIMEOUT = 60.0  # Seconds to wait for the server's reply to SVR_CSR before asking again.
 REQUEST_MAX_WAIT = 3600.0  # The wait doubles after each unanswered request, up to this.
+SERVER_WAIT = 10.0  # Seconds a first request waits for the server's answer to CLK before it's sent anyway.
+REFUSED_RETRY = 10.0  # Seconds before asking again after a 410 to the first request of a connection.
 
 KEY_FILE = "key.pem"
 CERT_FILE = "cert.pem"
@@ -549,6 +551,12 @@ class DeviceCertificates:
 class CertificateSession:
     """The device's requests to the Dash server for a certificate (SVR_CSR), and its status reports (SVR_STATUS).
 
+    A new device's first request waits until the server has answered on the connection: the device asks for the
+    time (CLK), which the server answers once it has taken the WHO sent before it. The request and the WHO go to
+    different services, so a request sent with the WHO can arrive before the WHO has added the device to the
+    account, and be refused (410, dash#174). In case it still is, a 410 to a connection's first request is asked
+    once more after REFUSED_RETRY seconds.
+
     It runs on the device's thread: poll() is called from Device.run().
     """
 
@@ -560,6 +568,8 @@ class CertificateSession:
         self._request = ""  # The SVR_CSR being asked, sent again until the server replies.
         self._deadline: float | None = None
         self._wait = REQUEST_TIMEOUT
+        self._server_wait: float | None = None  # A first request waiting to hear the server: when to send it anyway.
+        self._refused_retried = False  # This connection's request has been asked again after a 410.
 
     def _message(self, *fields: str) -> str:
         return f"\t{self.device_id}\tDATA\tCRT\t" + "\t".join(fields) + "\n"
@@ -572,6 +582,10 @@ class CertificateSession:
                 self._stop()  # The connection dropped: start again on the next.
             else:
                 self._connected(connection[1])
+        if self._server_wait is not None and time.monotonic() >= self._server_wait:
+            logger.debug("Nothing from the Dash server: asking for a certificate anyway")
+            self._server_wait = None
+            self._start(renew=False)
         if self._deadline is not None and time.monotonic() >= self._deadline:
             self._wait = min(self._wait * 2, REQUEST_MAX_WAIT)
             self._ask()
@@ -583,7 +597,9 @@ class CertificateSession:
             info = certificates.info()
             self._send(self._message("SVR_STATUS", json.dumps(info, separators=(",", ":"))))
         if certificates.state == PASSWORD and not certificate_login and certificates.auto_issue:
-            self._start(renew=False)
+            # Wait until the server has taken the WHO, so the device is on the account (dash#174).
+            self._server_wait = time.monotonic() + SERVER_WAIT
+            self._send(f"\t{self.device_id}\tCLK\n")  # The server answers at once.
         elif certificates.state == CERT and certificate_login and certificates.renewal_due():
             certificates.renewal_requested()
             self._start(renew=True)
@@ -607,6 +623,15 @@ class CertificateSession:
     def _stop(self):
         self._request = ""
         self._deadline = None
+        self._server_wait = None
+        self._refused_retried = False
+
+    def server_heard(self):
+        """A message from the Dash server for the device: a first request waiting for it is sent."""
+        if self._server_wait is None:
+            return
+        self._server_wait = None
+        self._start(renew=False)
 
     def server_certificate(self, options: str, certificate: str):
         """SVR_CRT: the server signed the request."""
@@ -631,5 +656,9 @@ class CertificateSession:
             self._deadline = time.monotonic() + REQUEST_TIMEOUT
         elif code == CRT_SERVER_ERR:
             pass  # Keep to the backoff.
+        elif code == CRT_REFUSED and not self._refused_retried:
+            # The server may not have taken the WHO yet (dash#174): ask once more.
+            self._refused_retried = True
+            self._deadline = time.monotonic() + REFUSED_RETRY
         else:
             self._stop()  # CRT_REFUSED until the next connection, CRT_NOT_DUE until the next day.

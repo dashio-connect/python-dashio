@@ -88,7 +88,7 @@ dash.add_device(device)
 | `PENDING` | The certificate, on port 8885. If the server refuses it, the password, trying the certificate again an hour later | It logs in with the certificate: `CERT` |
 | `CERT` | The certificate only. The password is erased | A new Dash login from the app: `PASSWORD` |
 
-- **Getting a certificate:** logged in with your password, the device asks the Dash server for one, and the server signs it at once for a device on your account. `auto_issue=False` turns this off, leaving the Dash app to provision the certificate.
+- **Getting a certificate:** logged in with your password, the device asks the Dash server for one, and the server signs it at once for a device on your account. It asks once the server has answered on the connection, so the device's `WHO` has added it to your account first. `auto_issue=False` turns this off, leaving the Dash app to provision the certificate.
 - **The password is erased** when the device reaches `CERT`: the connection forgets it, and `state_callback` is called so your program can erase its stored copy. A device that kept it would fall back to it when its certificate was revoked.
 - **Renewal:** certificates last 5 years. In its last year, the device asks for a new one each time it connects, at most once a day, and uses it once it has logged in with it.
 - **Revoking:** a revoked device is refused, and stays in `CERT`, offline, trying again up to once an hour. Setting its Dash login again from the app moves it back to `PASSWORD`, with a new key.

@@ -173,6 +173,8 @@ class Device(threading.Thread):
             return ""
         if from_dash_server and self._ins_session is not None:
             self._ins_session.server_heard()  # During a move, the new prefix works.
+        if from_dash_server and self._crt_session is not None:
+            self._crt_session.server_heard()  # The server has taken the WHO: a first certificate request can go.
         try:
             ctrl_type = data_array[1]
         except IndexError:

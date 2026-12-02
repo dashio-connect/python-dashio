@@ -334,9 +334,37 @@ class TestCrtMessages(unittest.TestCase):
         self.certificates.connection_ready(certificate_login)
         time.sleep(0.3)  # The device thread polls.
 
+    def requests(self) -> list:
+        return [message for message in self.announced() if "\tSVR_CSR\t" in message]
+
+    def server_answers(self):
+        """The Dash server's reply to the device's CLK."""
+        self.device._on_message(b"\tDEV1\tCLK\tsrv_clk\t1764633600\n", b"DASH:abc")
+
+    def test_first_request_waits_for_the_server(self):
+        self.connect()
+        self.assertEqual(self.announced(), ["\tDEV1\tCLK\n"], "CLK first, so the request follows the WHO (dash#174)")
+        self.device._on_message(b"\tDEV1\tCLK\tsrv_clk\t1764633600\n", b"TCP:abc")
+        self.assertEqual(self.requests(), [], "Only the Dash server counts")
+        self.server_answers()
+        self.assertEqual(len(self.requests()), 1)
+        self.server_answers()
+        self.assertEqual(len(self.requests()), 1, "Asked once")
+
+    def test_first_request_sent_anyway_when_the_server_is_silent(self):
+        wait = device_certificates.SERVER_WAIT
+        device_certificates.SERVER_WAIT = 0.3
+        try:
+            self.connect()
+            time.sleep(0.3)
+            self.assertEqual(len(self.requests()), 1)
+        finally:
+            device_certificates.SERVER_WAIT = wait
+
     def test_first_certificate_from_the_server(self):
         self.connect()
-        requests = self.announced()
+        self.server_answers()
+        requests = self.requests()
         self.assertEqual(len(requests), 1)
         fields = requests[0].rstrip("\n").split("\t")
         self.assertEqual(fields[1:5], ["DEV1", "DATA", "CRT", "SVR_CSR"])
@@ -354,25 +382,49 @@ class TestCrtMessages(unittest.TestCase):
         timeout = device_certificates.REQUEST_TIMEOUT
         device_certificates.REQUEST_TIMEOUT = 0.4
         try:
-            self.connect()  # Asks at once, then after 0.4 seconds, then after 0.8 more.
-            time.sleep(0.4)
-            self.assertEqual(len(self.announced()), 2)
-            self.assertEqual(self.announced()[0], self.announced()[1], "The same request")
+            self.connect()
+            self.server_answers()  # Asks at once, then after 0.4 seconds, then after 0.8 more.
+            time.sleep(0.5)
+            self.assertEqual(len(self.requests()), 2)
+            self.assertEqual(self.requests()[0], self.requests()[1], "The same request")
         finally:
             device_certificates.REQUEST_TIMEOUT = timeout
 
+    def refuse(self):
+        self.device._on_message(b"\tDEV1\tDATA\tCRT\tERR\t410\n", b"DASH:abc")
+
     def test_refused_stops_until_the_next_connection(self):
-        timeout = device_certificates.REQUEST_TIMEOUT
+        timeout, retry = device_certificates.REQUEST_TIMEOUT, device_certificates.REFUSED_RETRY
         device_certificates.REQUEST_TIMEOUT = 0.6
+        device_certificates.REFUSED_RETRY = 0.2
         try:
             self.connect()
-            self.device._on_message(b"\tDEV1\tDATA\tCRT\tERR\t410\n", b"DASH:abc")
+            self.server_answers()
+            self.refuse()
+            time.sleep(0.4)
+            self.assertEqual(len(self.requests()), 2, "A 410 to the first request is asked once more (dash#174)")
+            self.refuse()
             time.sleep(0.8)
-            self.assertEqual(len(self.announced()), 1)
+            self.assertEqual(len(self.requests()), 2)
             self.connect()
-            self.assertEqual(len(self.announced()), 2)
+            self.server_answers()
+            self.assertEqual(len(self.requests()), 3)
         finally:
-            device_certificates.REQUEST_TIMEOUT = timeout
+            device_certificates.REQUEST_TIMEOUT, device_certificates.REFUSED_RETRY = timeout, retry
+
+    def test_refused_then_signed(self):
+        retry = device_certificates.REFUSED_RETRY
+        device_certificates.REFUSED_RETRY = 0.2
+        try:
+            self.connect()
+            self.server_answers()
+            self.refuse()
+            time.sleep(0.4)
+            fields = self.requests()[-1].rstrip("\n").split("\t")
+            self.device._on_message(f'\tDEV1\tDATA\tCRT\tSVR_CRT\t{{}}\t{sign_csr(self.pki.device_ca, fields[6])}\n'.encode(), b"DASH:abc")
+            self.assertEqual(self.certificates.state, PENDING)
+        finally:
+            device_certificates.REFUSED_RETRY = retry
 
     def test_status_reported(self):
         self.certificates.install(sign_csr(self.pki.device_ca, self.certificates.make_csr()))
@@ -571,10 +623,12 @@ class TestCertificateLogin(unittest.TestCase):
         self.directory.cleanup()
 
     def sign_requests(self, topic, payload):
-        """The Dash server's part: answer SVR_CSR with SVR_CRT on the control topic."""
+        """The Dash server's part: answer CLK, and SVR_CSR with SVR_CRT, on the control topic."""
         replies = []
         for line in payload.split("\n"):
             fields = line.split("\t")
+            if topic.endswith("/announce") and fields[2:] == ["CLK"]:
+                replies.append((topic.replace("/announce", "/control"), f"\t{fields[1]}\tCLK\tsrv_clk\t1764633600\n"))
             if len(fields) > 6 and fields[4] == "SVR_CSR":
                 certificate = sign_csr(self.pki.device_ca, fields[6])
                 replies.append((topic.replace("/announce", "/control"), f'\t{fields[1]}\tDATA\tCRT\tSVR_CRT\t{{"serial":"1","notAfter":1}}\t{certificate}\n'))
