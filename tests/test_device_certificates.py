@@ -330,9 +330,15 @@ class TestCrtMessages(unittest.TestCase):
     def test_update_refused(self):
         self.assertEqual(self.request("UPDATE", "{}", base64.b64encode(b"junk").decode())[4:], ["ERR", "403"])
 
-    def connect(self, certificate_login=False):
+    def connect(self, certificate_login=False, announce_first=False):
+        announce = {"msgType": "send_announce", "connectionUUID": "DASH:abc", "deviceID": "DEV1", "certificateLogin": certificate_login}
+        if announce_first:
+            self.device._local_command(announce)
         self.certificates.connection_ready(certificate_login)
         time.sleep(0.3)  # The device thread polls.
+        if not announce_first:
+            self.device._local_command(announce)
+        self.device.tx_zmq_pub.sent = [(topic, message) for topic, message in self.device.tx_zmq_pub.sent if "\tWHO\t" not in message]
 
     def requests(self) -> list:
         return [message for message in self.announced() if "\tSVR_CSR\t" in message]
@@ -340,6 +346,29 @@ class TestCrtMessages(unittest.TestCase):
     def server_answers(self):
         """The Dash server's reply to the device's CLK."""
         self.device._on_message(b"\tDEV1\tCLK\tsrv_clk\t1764633600\n", b"DASH:abc")
+
+    def test_clk_follows_the_who(self):
+        for announce_first in (False, True):
+            self.device.tx_zmq_pub.sent = []
+            self.certificates.connection_lost()
+            time.sleep(0.3)
+            announce = {"msgType": "send_announce", "connectionUUID": "DASH:abc", "deviceID": "DEV1", "certificateLogin": False}
+            if announce_first:
+                self.device._local_command(announce)
+            self.certificates.connection_ready(False)
+            time.sleep(0.3)
+            if not announce_first:
+                self.device._local_command(announce)
+            messages = [message.split("\t")[2].strip() for message in self.announced()]
+            self.assertEqual(messages[:2], ["WHO", "CLK"], f"The server's answer to CLK means it has the WHO (dash#174), announce first {announce_first}")
+            self.server_answers()
+            self.assertEqual(len(self.requests()), 1, f"Asked once the server answers, announce first {announce_first}")
+
+    def test_no_clk_from_other_connections(self):
+        self.certificates.connection_ready(False)
+        time.sleep(0.3)
+        self.device._local_command({"msgType": "send_announce", "connectionUUID": "TCP:abc", "deviceID": "DEV1"})
+        self.assertNotIn("\tDEV1\tCLK\n", self.announced())
 
     def test_first_request_waits_for_the_server(self):
         self.connect()
@@ -355,8 +384,9 @@ class TestCrtMessages(unittest.TestCase):
         wait = device_certificates.SERVER_WAIT
         device_certificates.SERVER_WAIT = 0.3
         try:
-            self.connect()
-            time.sleep(0.3)
+            self.connect()  # The announce after it starts the 0.3 s again.
+            self.assertEqual(self.requests(), [])
+            time.sleep(0.6)
             self.assertEqual(len(self.requests()), 1)
         finally:
             device_certificates.SERVER_WAIT = wait

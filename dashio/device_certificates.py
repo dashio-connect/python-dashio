@@ -551,8 +551,8 @@ class DeviceCertificates:
 class CertificateSession:
     """The device's requests to the Dash server for a certificate (SVR_CSR), and its status reports (SVR_STATUS).
 
-    A new device's first request waits until the server has answered on the connection: the device asks for the
-    time (CLK), which the server answers once it has taken the WHO sent before it. The request and the WHO go to
+    A new device's first request waits until the server has answered on the connection: after its WHO the device
+    asks for the time (CLK), which the server answers once it has taken the WHO. The request and the WHO go to
     different services, so a request sent with the WHO can arrive before the WHO has added the device to the
     account, and be refused (410, dash#174). In case it still is, a 410 to a connection's first request is asked
     once more after REFUSED_RETRY seconds.
@@ -596,13 +596,29 @@ class CertificateSession:
         if certificates.take_status_due():
             info = certificates.info()
             self._send(self._message("SVR_STATUS", json.dumps(info, separators=(",", ":"))))
-        if certificates.state == PASSWORD and not certificate_login and certificates.auto_issue:
-            # Wait until the server has taken the WHO, so the device is on the account (dash#174).
+        if self._wants_first_certificate(certificate_login):
+            # Wait until the server has taken the WHO, so the device is on the account (dash#174): announced()
+            # asks for the time after the WHO. This is the fallback if no answer comes.
             self._server_wait = time.monotonic() + SERVER_WAIT
-            self._send(f"\t{self.device_id}\tCLK\n")  # The server answers at once.
         elif certificates.state == CERT and certificate_login and certificates.renewal_due():
             certificates.renewal_requested()
             self._start(renew=True)
+
+    def _wants_first_certificate(self, certificate_login: bool) -> bool:
+        certificates = self.certificates
+        return certificates.state == PASSWORD and not certificate_login and certificates.auto_issue
+
+    def announced(self, certificate_login: bool):
+        """The device has sent its WHO on a Dash server connection.
+
+        A first request is sent once the server answers a CLK sent after the WHO: the server takes messages in
+        order, so its answer means it has taken the WHO. The connection's subscription and the WHO reach the
+        device's thread in either order, so the CLK is sent from here rather than from _connected().
+        """
+        if self._request or not self._wants_first_certificate(certificate_login):
+            return
+        self._server_wait = time.monotonic() + SERVER_WAIT
+        self._send(f"\t{self.device_id}\tCLK\n")  # The server answers at once.
 
     def _start(self, renew: bool):
         try:

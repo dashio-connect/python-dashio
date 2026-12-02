@@ -1089,6 +1089,9 @@ class Device(threading.Thread):
             return
         if msg_dict.get('msgType', '') == 'send_announce':
             self._send_announce()
+            if self._crt_session is not None and msg_dict.get('connectionUUID', '').startswith("DASH:"):
+                # A first certificate request waits for the server to answer a CLK sent after the WHO (dash#174).
+                self._crt_session.announced(msg_dict.get('certificateLogin', False))
             if self._ins_session is not None and msg_dict.get('certificateLogin', False):
                 # SVR_ROLE follows WHO, on every connection while the device has a role.
                 self._ins_session.connected()
