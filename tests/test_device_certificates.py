@@ -547,6 +547,8 @@ class FakeBroker(threading.Thread):
         self.subscribed = []  # (topic, granted)
         self.client_ids = []
         self.published = []
+        self.refused_serials = set()  # Serial numbers of revoked client certificates, refused after the handshake.
+        self.clients = []
         self.running = True
         self.start()
 
@@ -562,6 +564,10 @@ class FakeBroker(threading.Thread):
         try:
             if self.tls_context is not None:
                 client = self.tls_context.wrap_socket(client, server_side=True)
+                peer = client.getpeercert()
+                if peer and int(peer["serialNumber"], 16) in self.refused_serials:
+                    return  # Refused after the handshake, as the Dash broker does with TLS 1.3.
+            self.clients.append(client)
             client.settimeout(30)
             while self.running:
                 packet_type, body = read_packet(client)
@@ -609,6 +615,14 @@ class FakeBroker(threading.Thread):
     def send(client, topic: str, payload: str):
         body = len(topic).to_bytes(2, "big") + topic.encode() + b"\x00" + payload.encode()
         client.sendall(bytes([0x30]) + encode_length(len(body)) + body)
+
+    def kick(self):
+        """Drop every connection, as the Dash server does to a device whose certificate is revoked."""
+        for client in self.clients:
+            try:
+                client.shutdown(socket.SHUT_RDWR)
+            except OSError:
+                pass
 
     def stop(self):
         self.running = False
@@ -745,6 +759,23 @@ class TestCertificateLogin(unittest.TestCase):
         self.assertTrue(self.connection.is_alive())
         available[0] = True
         self.assertTrue(wait_for(lambda: self.cert_broker.client_ids, timeout=15), "Logs in once the passphrase is there")
+
+    def test_certificate_installed_after_a_revoke_logs_in(self):
+        """dash#204: a certificate installed while the connection is down, after the server dropped the device for a
+        revoked one, is used straight away, not after paho's backoff with the revoked one or a restart."""
+        self.install(self.pki.device_ca)
+        self.certificates.logged_in()
+        self.certificates.take_status_due()
+        self.start(password="")
+        self.assertTrue(wait_for(lambda: self.connection.connection_state == ConnectionState.CONNECTED))
+        revoked = x509.load_pem_x509_certificate(open(self.certificates.cert_path, "rb").read()).serial_number
+        self.cert_broker.refused_serials.add(revoked)
+        self.cert_broker.kick()
+        self.assertTrue(wait_for(lambda: self.connection.connection_state == ConnectionState.DISCONNECTED))
+        logins = len(self.cert_broker.client_ids)
+        self.certificates.install(sign_csr(self.pki.device_ca, self.certificates.make_csr(new_key=True)))
+        self.assertTrue(wait_for(lambda: len(self.cert_broker.client_ids) > logins, timeout=5), "Logs in with the new certificate")
+        self.assertTrue(wait_for(lambda: self.certificates.state == CERT and not self.certificates.needs_check()))
 
     def test_one_device_per_connection(self):
         self.start()

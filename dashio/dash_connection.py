@@ -742,7 +742,10 @@ class DashConnection(threading.Thread):
                 self._expire_apps()
             certificates = self._certificates
             if certificates is not None and certificates.take_changed() | certificates.pending_retry_due() | certificates.installation.take_changed():
-                if self.connection_state != ConnectionState.DISCONNECTED and not self._planned_disconnect:
+                # Also when the connection is down, e.g. after the server dropped a revoked certificate: paho would
+                # keep retrying with the old login, backing off to an hour (dash#204). After a planned disconnect,
+                # connect() uses the new login.
+                if not self._planned_disconnect:
                     self._login_again()
             if self._subscription_refused:
                 self._subscription_refused = False
