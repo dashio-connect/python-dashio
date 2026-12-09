@@ -91,6 +91,8 @@ The layout's `deviceSetup` tells the app what the device supports: first its con
 
 `device.store_and_forward = True` adds `SAF`, which lets the user turn on the Dash server's store and forward for the device: the server keeps the app's messages until the device connects, and asks it for its values when it does. It's for devices that only connect now and then ([storage.md](storage.md#a-connection-thats-only-on-now-and-then)). With it on, the server also keeps a copy of the device's layout, so the app can show the device while it's offline: when the server doesn't have the current one, it asks the device for it when it connects, and the device sends it.
 
+The app also asks for features with `DATA` messages, e.g. getting a certificate (`CRT`) or a firmware update (`OTA`). When the app asks for one the device doesn't have, or an action it doesn't know, the device answers `ERR 20` (not supported), and the app says the device's firmware doesn't support it yet instead of waiting until it times out.
+
 ## Other settings
 
 | Method or value | |

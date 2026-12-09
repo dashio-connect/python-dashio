@@ -33,7 +33,7 @@ import time
 import shortuuid
 import zmq
 
-from .constants import BAD_CHARS, CONNECTION_PUB_URL, MAX_CONTROL_ID_LENGTH
+from .constants import BAD_CHARS, CONNECTION_PUB_URL, DATA_NOT_SUPPORTED, MAX_CONTROL_ID_LENGTH
 from .dash_store import DashStore, SDUSession, fnv1a_64
 from .device_certificates import CERT, CRT_NOT_SUPPORTED, CertificateError, CertificateSession, DeviceCertificates
 from .installation import INS_BAD_VALUE, INS_NO_CERT, Installation, InstallationError, InstallationSession
@@ -1149,12 +1149,15 @@ class Device(threading.Thread):
         self.tx_zmq_pub.send_multipart([b"ANNOUNCE", message.encode('utf-8')])
 
     def _data_rx(self, data_array) -> str:
-        """DATA messages: the SDU (history upload) session with the Dash server, and certificates (CRT)."""
+        """DATA messages: the SDU (history upload) session with the Dash server, and certificates (CRT). The app's
+        REQUEST or UPDATE for any other identifier is answered with ERR 20 (DATA_NOT_SUPPORTED)."""
         if len(data_array) < 4:
             return ""
         if data_array[2] == "CRT":
             return self._crt_rx(data_array)
-        if data_array[2] != "SDU" or self._sdu is None:
+        if data_array[2] != "SDU":
+            return self._data_not_supported(data_array)
+        if self._sdu is None:
             return ""
         if data_array[3] == "REQUEST" and len(data_array) > 4:
             self._sdu.request(data_array[4])
@@ -1163,6 +1166,18 @@ class Device(threading.Thread):
         elif data_array[3] == "NACK":
             self._sdu.nack()
         return ""
+
+    def _data_not_supported(self, data_array) -> str:
+        """ERR 20 for a DATA message the device doesn't support (dash#194), so the app stops waiting at once.
+
+        Only the app's REQUEST and UPDATE, never an ERR, STATUS or the server's SVR_ messages, so two sides can't
+        send errors back and forth. Never SDU: the server's SDU REQUEST comes on the same connection as the app's
+        messages, so the two can't be told apart by connection."""
+        identifier, message_type = data_array[2], data_array[3]
+        if identifier == "SDU" or message_type not in ("REQUEST", "UPDATE"):
+            return ""
+        logger.debug("DATA %s %s not supported", identifier, message_type)
+        return self._device_id_str + f"\tDATA\t{identifier}\tERR\t{DATA_NOT_SUPPORTED}\n"
 
     def _crt_reply(self, *fields: str) -> str:
         return self._device_id_str + "\tDATA\tCRT\t" + "\t".join(fields) + "\n"
@@ -1191,6 +1206,8 @@ class Device(threading.Thread):
                     logger.warning("Certificate request: %s", error)
                     return self._crt_reply("ERR", str(error.code))
                 return self._crt_reply("REQUEST", json.dumps({"action": "CSR", "keyType": key_type}, separators=(",", ":")), csr)
+            logger.warning("CRT REQUEST action %s unknown", action)
+            return self._data_not_supported(data_array)
         elif message_type == "UPDATE":
             if self.certificates is None:
                 return self._crt_reply("ERR", str(CRT_NOT_SUPPORTED))
@@ -1251,6 +1268,8 @@ class Device(threading.Thread):
             if isinstance(values, dict) and values.get("action") == "INFO":
                 info = installation.info() if installation is not None else {"action": "INFO", "prefix": "", "role": "", "status": ""}
                 return self._ins_reply("REQUEST", json.dumps(info, separators=(",", ":")))
+            logger.warning("INS REQUEST %s unknown", payload)
+            return self._data_not_supported(data_array)
         elif message_type == "UPDATE":
             if from_dash_server:
                 logger.warning("INS UPDATE through the Dash server ignored: only on site")
