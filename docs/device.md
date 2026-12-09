@@ -67,7 +67,7 @@ device.set_dashio_callback(dash_login)
 | `set_dashio_callback(callback)` | `msg[2]`: username, `msg[3]`: password | The Dash server login. Return True if it took them |
 | `set_tcp_callback(callback)` | `msg[2]`: port | Return True if it took it |
 | `set_mqtt_callback(callback)` | The MQTT settings | Return True if it took them |
-| `set_clock_callback(callback)` | The time | Called with an int, whole seconds since 1970 UTC. Return True if it set the clock. The Dash server's reply to `request_clock()` comes here too |
+| `set_clock_callback(callback)` | The time | Called with an int, whole seconds since 1970 UTC. Return True if it set the clock. The Dash server's reply to `request_clock()` comes here too, and with `store_and_forward` the time in the server's SAF END |
 
 Each has an `unset_..._callback()` that clears it, and stops offering the setting.
 

@@ -126,6 +126,56 @@ class TestSafEnd(unittest.TestCase):
         self.announce()
         self.assertEqual(self.device._on_message(b"\tDEV1\tSAF\tEND\n", b"DASH:abc"), "")
 
+    def clock(self):
+        times = []
+        self.device.set_clock_callback(lambda utc: times.append(utc) or True)
+        return times
+
+    def test_end_sets_the_clock(self):
+        """dash#200: SAF END carries the server's time, as the CLK reply does."""
+        times = self.clock()
+        self.announce()
+        reply = self.device._on_message(b"\tDEV1\tSAF\tEND\t1765238400\n", b"DASH:abc")
+        self.assertEqual(reply, "", "The server isn't answered")
+        self.assertEqual(times, [1765238400])
+        self.assertEqual(self.ends, [True])
+
+    def test_end_without_a_time_leaves_the_clock(self):
+        times = self.clock()
+        self.announce()
+        self.device._on_message(b"\tDEV1\tSAF\tEND\n", b"DASH:abc")
+        self.assertEqual(times, [])
+        self.assertEqual(self.ends, [True])
+
+    def test_late_end_leaves_the_clock(self):
+        times = self.clock()
+        self.device.saf_end_timeout = 0.2
+        self.announce()
+        time.sleep(0.5)
+        self.device._on_message(b"\tDEV1\tSAF\tEND\t1765238400\n", b"DASH:abc")
+        self.assertEqual(times, [], "A late END may have waited in a queue")
+        self.assertEqual(self.ends, [False])
+
+    def test_end_before_the_deadline_is_checked_still_late(self):
+        times = self.clock()
+        self.device.saf_end_timeout = 0.0
+        self.announce()
+        self.device._on_message(b"\tDEV1\tSAF\tEND\t1765238400\n", b"DASH:abc")
+        self.assertEqual(times, [])
+
+    def test_end_from_other_connections_leaves_the_clock(self):
+        times = self.clock()
+        self.announce()
+        self.device._on_message(b"\tDEV1\tSAF\tEND\t1765238400\n", b"TCP:abc")
+        self.assertEqual(times, [])
+
+    def test_end_with_a_bad_time(self):
+        times = self.clock()
+        self.announce()
+        self.device._on_message(b"\tDEV1\tSAF\tEND\tsoon\n", b"DASH:abc")
+        self.assertEqual(times, [])
+        self.assertEqual(self.ends, [True])
+
 
 class TestDisconnectPublishesWhatsWaiting(unittest.TestCase):
     def test_reply_sent_just_before_disconnect_is_published(self):

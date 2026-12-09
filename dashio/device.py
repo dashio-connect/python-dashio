@@ -184,6 +184,8 @@ class Device(threading.Thread):
             return ""
         if ctrl_type == "DATA" and len(data_array) > 3 and data_array[2] == "INS":
             return self._ins_rx(data_array, from_dash_server)
+        if ctrl_type == "SAF":
+            return self._saf_rx(data_array, from_dash_server)
         if ctrl_type in self._device_commands_dict:
             return self._device_commands_dict[ctrl_type](data_array)
         if not from_dash_server and len(data_array) > 4 and ctrl_type + "\t" + data_array[2] in self._server_stored:
@@ -350,9 +352,21 @@ class Device(threading.Thread):
         logger.debug("ANNOUNCE: CFG %s", SERVER_DASHBOARD_ID)
         self.tx_zmq_pub.send_multipart([b"ANNOUNCE", reply.encode('utf-8')])
 
-    def _saf_rx(self, data):
-        """SAF END from the Dash server: every message it held for the device has arrived."""
+    def _saf_rx(self, data, from_dash_server: bool = False):
+        """SAF END from the Dash server: every message it held for the device has arrived.
+
+        `\\t<id>\\tSAF\\tEND\\t<epoch>` carries the server's time, as its CLK reply does (dash#200). It goes to the
+        clock callback only when END arrives within saf_end_timeout of the WHO: END has no expiry, so a late one may
+        have waited in a queue. An END without a time (an older server) leaves the clock alone."""
         if len(data) > 2 and data[2] == "END":
+            in_time = self._saf_end_deadline is not None and time.monotonic() < self._saf_end_deadline
+            if len(data) > 3 and from_dash_server and in_time and self._clk_rx_callback is not None:
+                try:
+                    utc = int(float(data[3]))
+                except ValueError:
+                    logger.debug("SAF END with a bad time: %s", data)
+                else:
+                    self._clk_rx_callback(utc)
             self._saf_end(True)
         return ""
 
@@ -375,7 +389,8 @@ class Device(threading.Thread):
         disconnected each time it connects, then SAF END. A device that only connects now and then can disconnect
         once it has them. The callback is called with True when SAF END arrives, by which time every held message has
         been through its control's callbacks, and False when it doesn't arrive within saf_end_timeout seconds of the
-        device announcing itself, e.g. the user hasn't turned store and forward on for the device.
+        device announcing itself, e.g. the user hasn't turned store and forward on for the device. The time SAF END
+        carries goes to the clock callback first.
 
         Parameters
         ----------
@@ -668,7 +683,8 @@ class Device(threading.Thread):
         Specify a callback function to be called with the time, from the Dash app or the Dash server.
 
         Setting it adds CLK to deviceSetup, so the Dash app offers to set the device's clock. The Dash server's
-        reply to request_clock() also comes here.
+        reply to request_clock() also comes here, and with store_and_forward the time in the server's SAF END, so a
+        device that only connects now and then needn't ask for it.
 
         Parameters
         ----------
@@ -974,7 +990,6 @@ class Device(threading.Thread):
         self._device_commands_dict['CLK'] = self._clk_rx_event
         self._device_commands_dict['OTA'] = self._server_ota
         self._device_commands_dict['NAME'] = self._name_rx_event
-        self._device_commands_dict['SAF'] = self._saf_rx
         self._saf_end_callback = None
         self._saf_end_deadline: float | None = None  # While waiting for SAF END, when to give up.
         self.saf_end_timeout = SAF_END_TIMEOUT
