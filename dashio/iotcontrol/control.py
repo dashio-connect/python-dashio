@@ -208,19 +208,23 @@ class ControlPosition:
     def __init__(self, x_position_ratio: float, y_position_ratio: float, width_ratio: float, height_ratio: float):
         """The ControlPosition class describes the location and size of a control on a DeviceView. The
         x_position and y_position ratio place the top left hand corner of the control. The width and height ratio
-        describe the controls size. The ratio is a number between 0 and 1 representing the width and height of the
-        DeviceView.
+        describe the controls size.
+
+        The Dash app measures x and width in columns: from 0 to the DeviceView's num_columns. On a one column
+        DeviceView they are fractions of its width; on a three column DeviceView x = 1.0 is the left edge of the
+        second column and width = 3.0 is the whole view. y and height are always fractions, 0 to 1, of the
+        DeviceView's height.
 
         Parameters
         ----------
         x_position_ratio : float
-            Left side position expressed as a ration between 0 and 1
+            Left side position, in columns: 0 to the DeviceView's num_columns
         y_position_ratio : float
-            Upper side position expressed as a ration between 0 and 1
+            Upper side position, as a fraction of the DeviceView's height: 0 to 1
         width_ratio : float
-            Control width expressed as a ration between 0 and 1
+            Control width, in columns: 0 to the DeviceView's num_columns
         height_ratio : float
-            Control height expressed as a ration between 0 and 1
+            Control height, as a fraction of the DeviceView's height: 0 to 1
         """
         self.x_position_ratio = x_position_ratio
         self.y_position_ratio = y_position_ratio

@@ -73,7 +73,7 @@ def make_controls(num_columns, dial_position, knob_position):
 
 
 phone = make_controls(1, (0.0, 0.0, 1.0, 0.4), (0.2, 0.45, 0.6, 0.4))
-tablet = make_controls(3, (0.0, 0.0, 0.3, 0.6), (0.35, 0.0, 0.3, 0.6))
+tablet = make_controls(3, (0.0, 0.0, 0.9, 0.6), (1.05, 0.0, 0.9, 0.6))  # x and width in columns, 0 to 3
 
 device = dashio.Device("Thermostat", "thermostat1", "Thermostat")
 for control in phone:
@@ -85,6 +85,7 @@ view, dial, knob = phone
 knob.add_receive_message_callback(lambda msg: print("Target:", msg[3]))
 ```
 
+- **x and width are in columns**, from 0 to the DeviceView's `num_columns`; y and height are fractions, 0 to 1, of its height. On the 3 column tablet view above, x = 1.05 starts the knob just inside the second column. Positions of 0 to 1 on a 3 column view put every control in its first column.
 - **Pass every control in the layout:** its DeviceViews, and the controls in its Menus and ButtonGroups. Alarms are skipped; they aren't part of a layout.
 - Put each control on its DeviceView with `view.add_control(control)`, which sets the control's parent.
 - The layout holds the controls' settings when it's generated. To change it, change the controls and generate it again.

@@ -132,7 +132,7 @@ class DeviceView(Control):
     share_column : Boolean
         Something something
     num_columns : int
-        Number of columns for DeviceView
+        Number of columns for DeviceView. Its controls' x and width are measured in columns, 0 to num_columns
     control_title_box_color : Color
         Title box color for controls
     control_title_box_transparency : int

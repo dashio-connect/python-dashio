@@ -21,7 +21,7 @@ Most controls take these settings:
 | `control_id` | | The control's ID, up to 8 characters |
 | `title` | Depends on the control | Shown with the control |
 | `title_position` | `TitlePosition.BOTTOM` | `TOP`, `TOPLEFT`, `BOTTOM` or `NONE` |
-| `control_position` | None | `ControlPosition(x, y, width, height)`: where it is on its DeviceView, as fractions of the DeviceView's width and height. Needed for the generated layout |
+| `control_position` | None | `ControlPosition(x, y, width, height)`: where it is on its DeviceView. x and width are in columns, from 0 to the DeviceView's `num_columns`; y and height are fractions, 0 to 1, of its height. Needed for the generated layout |
 
 | Control method | |
 |---|---|
@@ -418,7 +418,7 @@ A **DeviceView** is a screen of controls in the app. Add controls to it with `ad
 | `icon` | `Icon.SQUARE` | |
 | `color` | `Color.BLACK` | |
 | `share_column` | True | Another DeviceView can share the column, if there's room |
-| `num_columns` | 1 | How many columns wide it is, 1 to 3 |
+| `num_columns` | 1 | How many columns wide it is, 1 to 3. Its controls' x and width are measured in columns, 0 to `num_columns` |
 | `control_title_box_color`, `control_title_box_transparency` | `Color.BLACK`, 0 | |
 | `control_color`, `control_border_color` | `Color.WHITE_SMOKE` | |
 | `control_background_color`, `control_background_transparency` | `Color.BLACK`, 0 | |

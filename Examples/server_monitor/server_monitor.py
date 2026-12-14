@@ -45,7 +45,8 @@ DISK_PATH = os.path.abspath(os.sep)  # The disk to monitor, / or C:\
 # Control IDs are kept under 8 characters, which the Dash app works best with. The code refers to the controls by
 # longer names, the keys of the dict make_controls() returns.
 
-# The layouts: control key -> (DeviceView key, (x, y, width, height)). Positions are ratios of the view size.
+# The layouts: control key -> (DeviceView key, (x, y, width, height)). Positions are ratios of the view size;
+# make_controls() scales x and width to the Dash app's units, columns (0 to the view's num_columns).
 # The phone layout spreads the controls over three views. The tablet layout puts them all on one view that
 # is three columns wide.
 PHONE_VIEWS = {
@@ -105,7 +106,10 @@ def make_controls(views: dict, layout: dict, alarm_levels: dict) -> dict:
         controls[key] = control
 
     def position(key):
-        return dashio.ControlPosition(*layout[key][1])
+        # The Dash app measures x and width in columns (0 to num_columns), so a three column view scales them by three.
+        view, (x, y, width, height) = layout[key]
+        num_columns = views[view][1]
+        return dashio.ControlPosition(round(x * num_columns, 4), y, round(width * num_columns, 4), height)
 
     for key, (name, _, _) in ALARMS.items():
         place(key, dashio.Dial(key, name, dial_min=0.0, dial_max=100.0, red_value=alarm_levels[key], units="%", style=dashio.DialStyle.BAR, number_position=dashio.DialNumberPosition.CENTER, control_position=position(key)))
