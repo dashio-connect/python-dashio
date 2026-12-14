@@ -228,7 +228,7 @@ def mini_view_layout(text_on_device_view=False):
 
 
 class TestMiniDeviceViews(unittest.TestCase):
-    """Layouts with mini device views (dash#212): MDVW isn't a control type the library knows."""
+    """Layouts with mini device views (MDVW, dash#207 and dash#212), as the Dash apps export them."""
 
     def setUp(self):
         self.device = Device("DEVICETYPE", "DEVICEID", "DEVICENAME")
@@ -244,8 +244,14 @@ class TestMiniDeviceViews(unittest.TestCase):
         layout = mini_view_layout()
         self.device.add_cfg64(encode_cfg64(layout))
         self.assertTrue(self.device.is_control_loaded("TEXT", "t1"))
-        self.assertFalse(self.device.is_control_loaded("MDVW", "m1"))
+        self.assertTrue(self.device.is_control_loaded("MDVW", "m1"))
         self.assertEqual(self.request_cfg()["MDVW"], layout["MDVW"])
+
+    def test_unknown_layout_type_kept(self):
+        layout = mini_view_layout()
+        layout["XYZW"] = [{"controlID": "x1", "setting": "on"}]
+        self.device.add_cfg64(layout)
+        self.assertEqual(self.request_cfg()["XYZW"], layout["XYZW"])
 
     def test_mini_view_control_on_device_view_too(self):
         self.device.add_cfg64(mini_view_layout(text_on_device_view=True))

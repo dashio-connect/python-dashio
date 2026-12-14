@@ -559,8 +559,8 @@ class Device(threading.Thread):
         for control_type, control_list in cfg_dict.items():
             if isinstance(control_list, list):
                 if control_type not in CONTROL_INSTANCE_DICT:
-                    # A type the library doesn't know, e.g. MDVW (mini device views, dash#207): kept in the layout,
-                    # which is sent to the app unchanged, but there are no controls to add for it.
+                    # A type the library doesn't know, e.g. one a newer Dash app added: kept in the layout, which
+                    # is sent to the app unchanged, but there are no controls to add for it.
                     logger.debug("Layout type %s isn't a known control type; kept in the layout", control_type)
                     continue
                 for control in control_list:

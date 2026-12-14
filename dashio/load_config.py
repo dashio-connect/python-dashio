@@ -29,6 +29,7 @@ import zlib
 from .iotcontrol import (
     Label,
     DeviceView, DeviceViewConfig,
+    MiniDeviceView, MiniDeviceViewConfig,
     Menu, MenuConfig,
     ButtonGroup, ButtonGroupConfig,
     Button, ButtonConfig,
@@ -49,6 +50,7 @@ from .iotcontrol import (
 CONTROL_INSTANCE_DICT = {
     "AVD": AudioVisualDisplay,
     "DVVW": DeviceView,
+    "MDVW": MiniDeviceView,
     "MENU": Menu,
     "BTGP": ButtonGroup,
     "BTTN": Button,
@@ -70,6 +72,7 @@ CONTROL_INSTANCE_DICT = {
 CONFIG_INSTANCE_DICT = {
     "AVD": ControlConfig,
     "DVVW": DeviceViewConfig,
+    "MDVW": MiniDeviceViewConfig,
     "MENU": MenuConfig,
     "BTGP": ButtonGroupConfig,
     "BTTN": ButtonConfig,

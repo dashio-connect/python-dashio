@@ -19,6 +19,7 @@ from .menu import Menu, MenuConfig
 from .selector import Selector
 from .label import Label, LabelConfig
 from .device_view import DeviceView, DeviceViewConfig
+from .mini_device_view import MiniDeviceView, MiniDeviceViewConfig
 from .control import Control, ControlPosition, ControlConfig
 from .button_group import ButtonGroup, ButtonGroupConfig
 from .event_log import EventLog, EventData

@@ -45,6 +45,7 @@ from .iotcontrol.chart import Chart, ChartLine
 from .iotcontrol.color_picker import ColorPicker
 from .iotcontrol.control import Control, ControlPosition
 from .iotcontrol.device_view import DeviceView
+from .iotcontrol.mini_device_view import MiniDeviceView
 from .iotcontrol.dial import Dial
 from .iotcontrol.direction import Direction
 from .iotcontrol.enums import (BarMode, ButtonGroupStyle, ButtonState,
@@ -143,6 +144,7 @@ __all__ = [
     'Selector',
     'Label',
     'DeviceView',
+    'MiniDeviceView',
     'Control',
     'ControlPosition',
     'ButtonGroup',

@@ -52,6 +52,7 @@ Most controls take these settings:
 | [Alarm](#alarms) | `send()` | |
 | [Menu, ButtonGroup](#menu-and-buttongroup) | Nothing: they show other controls | Nothing: opened |
 | [Label, DeviceView](#label-and-deviceview) | Nothing: layout only | |
+| [MiniDeviceView](#minideviceview) | Nothing: layout only | |
 
 ## Input controls
 
@@ -424,6 +425,33 @@ A **DeviceView** is a screen of controls in the app. Add controls to it with `ad
 | `control_title_font_size`, `control_max_font_size` | 16, 20 | |
 | `num_grid_columns`, `num_grid_rows` | 22, 32 | The grid in the app's layout editor |
 | `user_tappable_color` | `""` | The colour of what the user can tap, e.g. a time graph's buttons or a Menu's icon. Unset, the control colour |
+
+### MiniDeviceView
+
+A **MiniDeviceView** is a small, square view of the device. The Dash app's Mini Views screen shows one for each device, in a grid, so a user can see many devices at a glance. It's display only: tapping it opens the device's first DeviceView. The app shows the device's name as its title.
+
+It holds TextBoxes, Labels, Dials, Sliders (shown as a bar), Buttons (shown as indicators) and Directions. `add_control()` raises `ValueError` for other controls. Positions on it are fractions, 0 to 1, of the square under the title.
+
+```python
+view = dashio.DeviceView("main", "Tank")
+level = dashio.Dial("level", "Level", units="%", control_position=dashio.ControlPosition(0.0, 0.0, 1.0, 0.3))
+view.add_control(level)
+
+mini = dashio.MiniDeviceView("MDV1")
+mini.add_control(level, dashio.ControlPosition(0.1, 0.0, 0.8, 0.7))  # The same Dial, on both views
+pump = dashio.TextBox("pump", "Pump", control_position=dashio.ControlPosition(0.0, 0.75, 1.0, 0.25))
+mini.add_control(pump)  # Only on the mini device view
+
+for control in (view, level, mini, pump):
+    device.add_control(control)
+```
+
+- **A control can be on a DeviceView and on the mini device view.** Add it to its DeviceView first. `add_control()` then gives it a second entry in the layout, with the same control ID, so the device sends its value once and the app shows it in both places. Without a position, it keeps its DeviceView position. `add_control()` returns the entry, so its title on the mini device view can differ: `mini.add_control(level, position).cfg["title"] = "Tank"`.
+- **Put the same mini device view in every layout.** It doesn't depend on the app's column count. When you make layouts for several column counts, pass it and its controls to each `generate_cfg64()` call.
+- **Its control ID** mustn't be a DeviceView's. The apps use `MDV1`, the default. `numDeviceViews` doesn't count it.
+- **Older apps ignore it.** But if a user of an older app edits the layout and sends it to the device, the mini device view is dropped.
+
+Its other settings are a DeviceView's without `title`, `share_column` and `num_columns`, with the same defaults, except the editor grid: `num_grid_columns` and `num_grid_rows` are 20.
 
 ## Colours and icons
 

@@ -43,7 +43,7 @@ device.add_cfg64(tablet_cfg64, 3)
 
 Layouts exported from older versions of the Dash app load too. Settings the app added later get their defaults: a TextBox's `captionMode` is `MSG`, a Knob's `dialMode` is `FOLLOW`, and a Slider's `barMode` comes from the older `barFollowsSlider`, or is `FOLLOW` without it.
 
-Layouts with a mini device view (`MDVW`) load as well. The library has no class for mini device views yet, so it sends them back to the app unchanged. The controls on a mini device view are ordinary controls. When one has the same control ID as a control on a DeviceView, it's the same control shown in both places, so the device sends its value once.
+Layouts with a mini device view (`MDVW`) load as well; see [MiniDeviceView](controls.md#minideviceview). The controls on a mini device view are ordinary controls. When one has the same control ID as a control on a DeviceView, it's the same control shown in both places, so the device sends its value once. Parts of a layout the library doesn't know, e.g. from a newer app, are sent back to the app unchanged.
 
 Older layouts can have control IDs longer than 8 characters, which the library refuses. Decode the layout with `c64_decode`, shorten the IDs in the JSON, encode it again with `c64_encode`, and use the same IDs in your code.
 

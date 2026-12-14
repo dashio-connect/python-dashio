@@ -39,6 +39,7 @@ class ControlName(Enum):
     """
     AVD = "AVD"
     DVVW = "DVVW"
+    MDVW = "MDVW"
     MENU = "MENU"
     BTGP = "BTGP"
     BTTN = "BTTN"

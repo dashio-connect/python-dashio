@@ -57,6 +57,8 @@ Notes for working on python-dashio, the Python library for the DashIO protocol a
   - A layout is sent whole: the one for the app's column count, otherwise the nearest smaller, otherwise the smallest. The layout generated from the controls is only sent when none are loaded.
   - Each control has one list of config entries (`Control._configs`); there's no `column_no`.
   - Values a control owns, such as Dial and Knob min/max/redValue and Direction calAngle, come from `Control._cfg_overrides()` and are applied to every layout.
+  - `add_cfg64` skips top-level lists it has no class for and keeps them in the layout, so parts a newer app adds go back to it unchanged (dash#212).
+  - **Mini device views** (`MiniDeviceView`, `MDVW`, dash#207, dash_docs `Display/DashIO_Display.md` part 2): a square, display only view in the app's Mini Views grid. A DeviceView's fields without `title`, `numColumns` and `shareColumn`; not counted in `numDeviceViews`; grid 20 × 20 and ID `MDV1`, as the apps make them. It holds TEXT, LBL, DIAL, SLDR, BTTN and DIR only. `add_control()` on a control already on a DeviceView adds a second config with the same control ID (one control, two places). The same `MDVW` goes in every column layout.
 - **`generate_cfg64(*controls)`:**
   - Pass every control in the layout, including its DeviceViews and the controls in its Menus.
   - Add the device's own controls before loading layouts. Layouts passed to `Device(cfg_dict=...)` create new controls.
