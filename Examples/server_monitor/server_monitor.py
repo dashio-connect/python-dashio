@@ -10,6 +10,7 @@ Dash app. It shows how to:
 - Store time graph and event log data on the Dash server, so the history can be viewed or exported with
   dashio_data_exporter.
 - Use Tables for system information and a process list.
+- Show a mini device view, the small square view in the Dash app's Mini Views grid, with the dials on it too.
 - Send alarms only when a problem lasts, set the alarm levels from the app, and save them.
 
 It needs psutil:
@@ -78,6 +79,15 @@ TABLET_LAYOUT = {
     "event_log": ("main", (0.67, 0.62, 0.33, 0.38)),
 }
 
+# The mini device view: a square the Dash app shows in its Mini Views grid. It's the same in every layout, and
+# its positions are ratios of the square, 0 to 1. The dials are also on a DeviceView; the uptime is only here.
+MINI_LAYOUT = {
+    "cpu": (0.0, 0.0, 0.32, 0.65),
+    "memory": (0.34, 0.0, 0.32, 0.65),
+    "disk": (0.68, 0.0, 0.32, 0.65),
+    "uptime": (0.0, 0.7, 1.0, 0.3),
+}
+
 # A Menu whose parent is PROV appears in the Dash app's device provisioning menu instead of on a DeviceView.
 PROVISIONING_MENU = "PROV"
 MENU_POSITION = (0.25, 0.25, 0.15, 0.1)  # A Menu in the provisioning menu isn't drawn, but needs a position.
@@ -134,6 +144,13 @@ def make_controls(views: dict, layout: dict, alarm_levels: dict) -> dict:
     place("network_graph", network_graph)
     place("processes", dashio.Table("procs", "Busiest Processes", columns=3, label_width_percent=50, column_headings=["Process", "CPU %", "Mem %"], control_position=position("processes")))
     place("event_log", dashio.EventLog("events", "Events", control_position=position("event_log")))
+
+    # Add the dials to their DeviceViews before the mini device view, so they're on both.
+    mini = dashio.MiniDeviceView("MDV1", icon=dashio.Icon.COG)
+    controls["mini_view"] = mini
+    controls["uptime"] = dashio.TextBox("uptime", "Uptime", text_align=dashio.TextAlignment.CENTER, keyboard_type=dashio.Keyboard.NONE)
+    for key, mini_position in MINI_LAYOUT.items():
+        mini.add_control(controls[key], dashio.ControlPosition(*mini_position))
     return controls
 
 
@@ -337,6 +354,7 @@ class ServerMonitor:
                     rows.append(("Temperature", f"{temperature:.0f}°C"))
                 for index, (label, value) in enumerate(rows):
                     self.controls["system"].update_table_row(dashio.TableRow(label, [value]), index)
+                self.controls["uptime"].text = format_duration(time.time() - psutil.boot_time())
 
                 processes = []
                 for process in psutil.process_iter(["name", "cpu_percent", "memory_percent"]):
