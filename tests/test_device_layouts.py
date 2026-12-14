@@ -213,6 +213,59 @@ class TestDeviceLayouts(unittest.TestCase):
         self.assertEqual(len(self.request_cfg(device, 2)["DIAL"]), 1)
 
 
+def mini_view_layout(text_on_device_view=False):
+    """A layout with a mini device view (MDVW, dash#207), as the Dash apps export it, with a TextBox on it.
+    The TextBox is also on the DeviceView, under the same controlID, when text_on_device_view is True."""
+    layout = make_layout(DeviceView("v1", "View 1"))
+    layout["MDVW"] = [{"controlID": "m1", "iconName": "Square", "color": "0", "ctrlBkgndColor": "0"}]
+    places = [("m1", "Mini Text")] + ([("v1", "Main Text")] if text_on_device_view else [])
+    layout["TEXT"] = []
+    for parent_id, title in places:
+        text = TextBox("t1", title, control_position=ControlPosition(0.0, 0.0, 1.0, 0.5))
+        text.parent_id = parent_id
+        layout["TEXT"].extend(text.get_cfg64([]))
+    return layout
+
+
+class TestMiniDeviceViews(unittest.TestCase):
+    """Layouts with mini device views (dash#212): MDVW isn't a control type the library knows."""
+
+    def setUp(self):
+        self.device = Device("DEVICETYPE", "DEVICEID", "DEVICENAME")
+
+    def tearDown(self):
+        self.device.close()
+
+    def request_cfg(self, num_columns=1):
+        reply = self.device._make_cfg64(["", "DEVICEID", "DASHID", str(num_columns)])
+        return decode_cfg64(reply.rstrip("\n").rpartition("\t")[2])
+
+    def test_layout_with_mini_view_loads(self):
+        layout = mini_view_layout()
+        self.device.add_cfg64(encode_cfg64(layout))
+        self.assertTrue(self.device.is_control_loaded("TEXT", "t1"))
+        self.assertFalse(self.device.is_control_loaded("MDVW", "m1"))
+        self.assertEqual(self.request_cfg()["MDVW"], layout["MDVW"])
+
+    def test_mini_view_control_on_device_view_too(self):
+        self.device.add_cfg64(mini_view_layout(text_on_device_view=True))
+        self.assertEqual([key for key in self.device.controls_dict if key.startswith("TEXT")], ["TEXT\tt1"])
+        self.assertEqual([entry["parentID"] for entry in self.request_cfg()["TEXT"]], ["m1", "v1"])
+
+    def test_mini_view_not_counted_as_device_view(self):
+        self.device.add_cfg64(mini_view_layout())
+        self.assertEqual(self.request_cfg()["CFG"]["numDeviceViews"], 1)
+
+    def test_mini_view_control_in_status(self):
+        self.device.add_cfg64(mini_view_layout())
+        self.assertIn("t1", self.device._make_status([]))
+
+    def test_mini_view_from_device_constructor(self):
+        device = Device("DEVICETYPE", "DEVICEID2", "DEVICENAME", cfg_dict={1: mini_view_layout(), 3: mini_view_layout()})
+        self.addCleanup(device.close)
+        self.assertTrue(device.is_control_loaded("TEXT", "t1"))
+
+
 class TestGenerateCfg64(unittest.TestCase):
     def setUp(self):
         self.devices = []
