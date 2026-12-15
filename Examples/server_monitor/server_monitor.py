@@ -10,7 +10,7 @@ Dash app. It shows how to:
 - Store time graph and event log data on the Dash server, so the history can be viewed or exported with
   dashio_data_exporter.
 - Use Tables for system information and a process list.
-- Show a mini device view, the small square view in the Dash app's Mini Views grid, with the dials on it too.
+- Show a mini device view, the small square view the Dash apps show as a card, with the dials on it too.
 - Send alarms only when a problem lasts, set the alarm levels from the app, and save them.
 
 It needs psutil:
@@ -79,7 +79,7 @@ TABLET_LAYOUT = {
     "event_log": ("main", (0.67, 0.62, 0.33, 0.38)),
 }
 
-# The mini device view: a square the Dash app shows in its Mini Views grid. It's the same in every layout, and
+# The mini device view: a square the Dash apps show as a card on their Cards screen. It's the same in every layout, and
 # its positions are ratios of the square, 0 to 1. The dials are also on a DeviceView; the uptime is only here.
 MINI_LAYOUT = {
     "cpu": (0.0, 0.0, 0.32, 0.65),

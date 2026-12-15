@@ -1,6 +1,6 @@
 import unittest
 
-from dashio import (Color, ControlPosition, Device, DeviceView, Dial, Icon, Knob, MiniDeviceView, TextBox, decode_cfg64,
+from dashio import (Color, ControlPosition, Device, DeviceView, Dial, Icon, Knob, MiniDeviceView, Table, TextBox, decode_cfg64,
                     generate_cfg64)
 from dashio.load_config import CONTROL_INSTANCE_DICT
 
@@ -64,6 +64,11 @@ class TestMiniDeviceView(unittest.TestCase):
         view.add_control(dial)
         MiniDeviceView().add_control(dial, ControlPosition(0.0, 0.0, 1.0, 0.5)).cfg["title"] = "Temp"
         self.assertEqual([entry["title"] for entry in dial.get_cfg64([])], ["Temperature", "Temp"])
+
+    def test_holds_a_table(self):
+        table = Table("procs", "Processes", columns=2)
+        MiniDeviceView().add_control(table, ControlPosition(0.0, 0.0, 1.0, 1.0))
+        self.assertEqual([entry["parentID"] for entry in table.get_cfg64([])], ["MDV1"])
 
     def test_refuses_other_control_types(self):
         with self.assertRaises(ValueError):

@@ -428,9 +428,9 @@ A **DeviceView** is a screen of controls in the app. Add controls to it with `ad
 
 ### MiniDeviceView
 
-A **MiniDeviceView** is a small, square view of the device. The Dash app's Mini Views screen shows one for each device, in a grid, so a user can see many devices at a glance. It's display only: tapping it opens the device's first DeviceView. The app shows the device's name as its title.
+A **MiniDeviceView** is a small, square view of the device. The Dash apps call it a **card**: their Cards screen shows one for each device, in a grid, so a user can see many devices at a glance. It's display only: tapping it opens the device's first DeviceView. The app shows the device's name as its title.
 
-It holds TextBoxes, Labels, Dials, Sliders (shown as a bar), Buttons (shown as indicators) and Directions. `add_control()` raises `ValueError` for other controls. Positions on it are fractions, 0 to 1, of the square under the title.
+It holds TextBoxes, Labels, Dials, Sliders (shown as a bar), Buttons (shown as indicators), Directions and Tables. `add_control()` raises `ValueError` for other controls. Positions on it are fractions, 0 to 1, of the square under the title.
 
 ```python
 view = dashio.DeviceView("main", "Tank")

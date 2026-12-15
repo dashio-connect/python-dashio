@@ -24,7 +24,7 @@ To keep it running on Linux, run it as a systemd service.
 
 - **Dials:** CPU, memory and disk use. The red zone is the alarm level.
 - **System table:** host, OS, IP address, uptime, CPUs, load average, memory, free disk space, and the hottest temperature sensor where psutil can read one. psutil can't read temperatures on macOS.
-- **Mini device view:** the CPU, memory and disk dials and the uptime, in the app's Mini Views grid.
+- **Mini device view:** the CPU, memory and disk dials and the uptime, shown as a card on the app's Cards screen.
 - **Busiest processes:** a table updated every 30 seconds.
 - **Time graphs:**
   - CPU and memory, averaged over each minute, so short spikes aren't missed.

@@ -28,7 +28,7 @@ from .control import Control, ControlConfig, ControlPosition, _get_color, _get_i
 from .enums import Color, Icon, DeviceViewStyle
 
 # The control types the Dash apps show on a mini device view. They ignore others.
-MINI_DEVICE_VIEW_CONTROL_TYPES = ("TEXT", "LBL", "DIAL", "SLDR", "BTTN", "DIR")
+MINI_DEVICE_VIEW_CONTROL_TYPES = ("TEXT", "LBL", "DIAL", "SLDR", "BTTN", "DIR", "TBL")
 
 
 def _percentage(value: int, name: str) -> int:
@@ -80,16 +80,16 @@ class MiniDeviceViewConfig(ControlConfig):
 
 
 class MiniDeviceView(Control):
-    """A mini device view: a small, square view of the device, shown in the Dash app's Mini Views grid.
+    """A mini device view: a small, square view of the device, which the Dash apps call a card and show on their Cards screen.
 
     The app shows one mini device view for each device, with the device's name as its title, so a user sees many
     devices at a glance. It is display only: tapping it opens the device's first DeviceView. It is a view of its
     own, under the layout key MDVW. CFG.numDeviceViews doesn't count it, and its control ID mustn't be the same as
     a DeviceView's. The apps call theirs MDV1.
 
-    It holds Text Boxes, Labels, Dials, Sliders (shown as a bar), Buttons (shown as indicators) and Directions. A
-    control can be on a DeviceView and on the mini device view: the device sends its value once and the app shows
-    it in both places. Its position on the mini device view is in ratios, 0 to 1, of the square under the title.
+    It holds Text Boxes, Labels, Dials, Sliders (shown as a bar), Buttons (shown as indicators), Directions and
+    Tables. A control can be on a DeviceView and on the mini device view: the device sends its value once and the
+    app shows it in both places. Its position on the mini device view is in ratios, 0 to 1, of the square under the title.
 
     Put the same mini device view in every layout: it doesn't depend on the app's column count.
 
@@ -201,7 +201,7 @@ class MiniDeviceView(Control):
         Parameters
         ----------
         control : Control
-            A TextBox, Label, Dial, Slider, Button or Direction.
+            A TextBox, Label, Dial, Slider, Button, Direction or Table.
         control_position : ControlPosition, optional
             Where it goes, in ratios of the square under the title, 0 to 1. Without it the control keeps the
             position of its first layout entry.
