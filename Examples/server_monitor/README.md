@@ -24,7 +24,7 @@ To keep it running on Linux, run it as a systemd service.
 
 - **Dials:** CPU, memory and disk use. The red zone is the alarm level.
 - **System table:** host, OS, IP address, uptime, CPUs, load average, memory, free disk space, and the hottest temperature sensor where psutil can read one. psutil can't read temperatures on macOS.
-- **Mini device view:** the CPU, memory and disk dials and the uptime, shown as a card on the app's Cards screen.
+- **Mini device view:** the CPU, memory and disk dials, the busiest processes and the uptime, shown as a card on the app's Cards screen.
 - **Busiest processes:** a table updated every 30 seconds.
 - **Time graphs:**
   - CPU and memory, averaged over each minute, so short spikes aren't missed.
@@ -38,7 +38,7 @@ To keep it running on Linux, run it as a systemd service.
   - `make_controls()` creates the controls for a layout.
   - `generate_cfg64()` turns each set of controls into a layout, and `add_cfg64()` loads it for its column count.
   - Phones and fold-out phones (1 and 2 columns) get three views. Tablets (3 columns) get one view three columns wide.
-- **A mini device view** (`MiniDeviceView`), the same in both layouts. The dials are on a view and on the mini device view, so each value is sent once; the uptime TextBox is only on the mini device view.
+- **A mini device view** (`MiniDeviceView`), the same in both layouts. The dials and the process table are on a view and on the mini device view, so each value is sent once; the uptime TextBox is only on the mini device view.
 - **TCP and Dash connections together**, from one device.
 - **Dash server storage:** `storage_enable()` keeps the time graph and event log history on the Dash server. You can export it with the `dashio_data_exporter` utility, for example:
 

@@ -80,12 +80,14 @@ TABLET_LAYOUT = {
 }
 
 # The mini device view: a square the Dash apps show as a card on their Cards screen. It's the same in every layout, and
-# its positions are ratios of the square, 0 to 1. The dials are also on a DeviceView; the uptime is only here.
+# its positions are ratios of the square, 0 to 1. The dials and the process table are also on a DeviceView; the
+# uptime is only here.
 MINI_LAYOUT = {
-    "cpu": (0.0, 0.0, 0.32, 0.65),
-    "memory": (0.34, 0.0, 0.32, 0.65),
-    "disk": (0.68, 0.0, 0.32, 0.65),
-    "uptime": (0.0, 0.7, 1.0, 0.3),
+    "cpu": (0.0, 0.0, 0.32, 0.36),
+    "memory": (0.34, 0.0, 0.32, 0.36),
+    "disk": (0.68, 0.0, 0.32, 0.36),
+    "processes": (0.0, 0.38, 1.0, 0.44),
+    "uptime": (0.0, 0.84, 1.0, 0.16),
 }
 
 # A Menu whose parent is PROV appears in the Dash app's device provisioning menu instead of on a DeviceView.
@@ -145,7 +147,7 @@ def make_controls(views: dict, layout: dict, alarm_levels: dict) -> dict:
     place("processes", dashio.Table("procs", "Busiest Processes", columns=3, label_width_percent=50, column_headings=["Process", "CPU %", "Mem %"], control_position=position("processes")))
     place("event_log", dashio.EventLog("events", "Events", control_position=position("event_log")))
 
-    # Add the dials to their DeviceViews before the mini device view, so they're on both.
+    # Add the dials and the process table to their DeviceViews before the mini device view, so they're on both.
     mini = dashio.MiniDeviceView("MDV1", icon=dashio.Icon.COG)
     controls["mini_view"] = mini
     controls["uptime"] = dashio.TextBox("uptime", "Uptime", text_align=dashio.TextAlignment.CENTER, keyboard_type=dashio.Keyboard.NONE)
