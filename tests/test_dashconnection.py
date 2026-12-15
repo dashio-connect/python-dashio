@@ -1,4 +1,6 @@
 import json
+import threading
+import time
 import unittest
 
 import zmq
@@ -25,6 +27,28 @@ class TestDashConnection(unittest.TestCase):
         device.close()
         cfg = decode_cfg64(reply.rstrip("\n").rpartition("\t")[2])
         self.assertEqual(cfg["DASHIO"], {"controlID": "DASH1", "userName": "USERNAME", "hostURL": "dash.dashio.io"})
+
+    def test_loop_stop_waits_for_a_starting_loop(self):
+        # paho's loop_start() stores its thread before starting it; a loop_stop() from another thread in between
+        # used to join a thread that hadn't started, and raise RuntimeError (seen on CI, Python 3.14).
+        test_connection = DashConnection("USERNAME", "PASSWORD", host="localhost", auto_connect=False)
+        client = test_connection._dash_c
+        stored = threading.Event()
+
+        def slow_loop_start():
+            client._thread = threading.Thread(target=lambda: None)
+            stored.set()
+            time.sleep(0.3)
+            client._thread.start()
+
+        client.loop_start = slow_loop_start
+        starter = threading.Thread(target=test_connection._loop_start)
+        starter.start()
+        self.assertTrue(stored.wait(2.0))
+        test_connection._loop_stop()  # Raised RuntimeError without the lock.
+        starter.join()
+        client._thread = None
+        test_connection.close()
 
     def test_will_is_offline_for_first_device(self):
         # Connect to localhost so the test doesn't contact the Dash server.

@@ -395,7 +395,7 @@ class DashConnection(threading.Thread):
         # A normal disconnect, so the server doesn't also publish the will.
         self._dash_c.disconnect()
         if threading.current_thread() is not self._dash_c._thread:
-            self._dash_c.loop_stop()
+            self._loop_stop()
         self.connection_state = ConnectionState.DISCONNECTED
 
     def _connect(self):
@@ -460,7 +460,7 @@ class DashConnection(threading.Thread):
         if self.connection_state == ConnectionState.DISCONNECTED:
             self.connection_state = ConnectionState.CONNECTING
         # Start the network loop only once a host is set, otherwise paho's thread dies with "Invalid host".
-        self._dash_c.loop_start()
+        self._loop_start()
 
     def _certificate_tls_context(self) -> ssl.SSLContext:
         """TLS for port 8885: check the server against the DashIO Server CA, and present the device's certificate."""
@@ -519,12 +519,22 @@ class DashConnection(threading.Thread):
         client.reconnect_delay_set(1, CERT_RECONNECT_MAX_DELAY if tls_context is not None else RECONNECT_MAX_DELAY)
         return client
 
+    def _loop_start(self):
+        """Start paho's network thread."""
+        with self._loop_lock:
+            self._dash_c.loop_start()
+
+    def _loop_stop(self):
+        """Stop paho's network thread, and wait for it to finish. Not from paho's own thread."""
+        with self._loop_lock:
+            self._dash_c.loop_stop()
+
     def _use_client(self, tls_context: ssl.SSLContext | None):
         """Make a new MQTT client when changing between the password and the certificate login. The broker sets a
         certificate login's client ID to d-<device id>, and refuses a password login whose client ID starts with d-."""
         if tls_context is None and not self._certificate_login:
             return
-        self._dash_c.loop_stop()
+        self._loop_stop()
         if tls_context is not None:
             self._dash_c = self._new_client(f"d-{self._device_id_list[0]}", tls_context)
         else:
@@ -534,7 +544,7 @@ class DashConnection(threading.Thread):
     def _login_again(self):
         """Disconnect and connect again, e.g. with a new certificate."""
         self._dash_c.disconnect()
-        self._dash_c.loop_stop()
+        self._loop_stop()
         self.connection_state = ConnectionState.DISCONNECTED
         if self._certificates is not None:
             self._certificates.connection_lost()
@@ -555,7 +565,7 @@ class DashConnection(threading.Thread):
         self._planned_disconnect = False
         # Stop paho's network thread, then connect again with the new credentials.
         self._dash_c.disconnect()
-        self._dash_c.loop_stop()
+        self._loop_stop()
         self.connection_state = ConnectionState.DISCONNECTED
         self._connect_at = time.monotonic()
 
@@ -628,6 +638,9 @@ class DashConnection(threading.Thread):
         self._batch = {}  # Topic -> (messages, qos) waiting to be published.
         self._batch_start = 0.0
         self._batch_lock = threading.Lock()
+        # paho's loop_start() stores its network thread before starting it, and loop_stop() joins it, so a stop from
+        # another thread (close(), set_connection()) in between raises RuntimeError. They're called under this lock.
+        self._loop_lock = threading.Lock()
         self.running = True
         self.username = username
         self.password = password
@@ -758,6 +771,6 @@ class DashConnection(threading.Thread):
                 self._connect()
 
         self._flush_batch(force=True)
-        self._dash_c.loop_stop()
+        self._loop_stop()
         self.tx_zmq_pub.close()
         self.rx_zmq_sub.close()
